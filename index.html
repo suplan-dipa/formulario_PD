@@ -123,6 +123,7 @@ input:focus,textarea:focus{
 }
 
 .segmented{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.segmented.area-options{grid-template-columns:repeat(4,minmax(0,1fr))}
 .segmented.opts{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
 .segmented.binary{grid-template-columns:repeat(2,minmax(0,140px))}
 .segmented.opts button{text-align:left;font-weight:600;font-size:12px;line-height:1.35;padding:9px 11px}
@@ -185,6 +186,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   .topmeta{text-align:left;border-left:0;border-top:1px solid var(--line);padding:10px 0 0;width:100%}
   .govbar .wrap{align-items:flex-start;flex-direction:column;gap:2px;padding-top:8px;padding-bottom:8px}
   .segmented{grid-template-columns:1fr}
+  .segmented.area-options{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+  .segmented.area-options button{padding:10px 4px;font-size:11px;white-space:nowrap}
   .segmented.binary{grid-template-columns:repeat(2,minmax(0,1fr))}
   h1{font-size:25px}
   .flowbar .wrap{align-items:flex-start;flex-direction:column}.step-line{width:16px}
@@ -213,10 +216,10 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
       <div class="brand-copy">
         <div class="institution">Secretaria Municipal de Desenvolvimento Urbano</div>
         <div class="title">Revisão do Plano Diretor de Belo Horizonte</div>
-        <div class="subtitle">Apontamentos — SUREG e SUFIS</div>
+        <div class="subtitle">Apontamentos — SMDU, SUREG e SUFIS</div>
       </div>
     </div>
-    <div class="topmeta"><strong>SMPU - SUREG - SUFIS</strong>Formulário de trabalho<br>Preenchimento por equipe</div>
+    <div class="topmeta"><strong>SMDU - SUREG - SUFIS</strong>Formulário de trabalho<br>Preenchimento por equipe</div>
   </div>
 </header>
 <div class="savebar"><div class="wrap"><span class="dot"></span><span id="saveText">Rascunho salvo automaticamente neste navegador.</span></div></div>
@@ -269,14 +272,14 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     <section class="card">
       <div class="card-head"><span class="n">1</span><div><h3>Quem responde</h3><p>Contexto mínimo para interpretar os apontamentos.</p></div></div>
       <div class="card-body">
-        <div class="field"><span class="label">Subsecretaria <span class="required">*</span></span>
-          <div class="segmented" data-single="subsecretaria">
+        <div class="field"><span class="label">Secretaria ou Subsecretaria <span class="required">*</span></span>
+          <div class="segmented area-options" data-single="subsecretaria">
+            <button type="button" data-value="SMDU">SMDU</button>
             <button type="button" data-value="SUREG">SUREG</button>
             <button type="button" data-value="SUFIS">SUFIS</button>
-            <button type="button" data-value="SMDU">SMDU</button>
             <button type="button" data-value="Outra área">Outra área</button>
           </div>
-          <div class="error-note" id="subError">Informe a subsecretaria.</div>
+          <div class="error-note" id="subError">Informe a secretaria ou subsecretaria.</div>
         </div>
         <div class="row">
           <div class="field"><label class="label" for="unidade">Diretoria, gerência ou equipe <span class="required">*</span></label>
@@ -403,7 +406,7 @@ function envioConfigurado(){try{const url=new URL(APPS_SCRIPT_URL);return url.pr
 const novoItem=()=>({questao:'',classificacao:'',justificativa:''});
 const novoItemPD=()=>({...novoItem(),ebookSuficiente:'',propostaSolucao:''});
 const CLASSIFICACOES=['Redação ou interpretação da norma','Parâmetro ou exigência urbanística','Procedimento ou fluxo de trabalho','Sistema, informação ou dado','Articulação entre áreas','Penalidades','Outro / não sei classificar'];
-const AREAS=['SUREG','SUFIS','SMDU','Outra área'];
+const AREAS=['SMDU','SUREG','SUFIS','Outra área'];
 const normalizarArea=valor=>valor==='Outra área da SMDU'?'SMDU':(AREAS.includes(String(valor||''))?String(valor):'');
 const vazio=()=>({subsecretaria:'',unidade:'',data:hoje(),responsavel:'',
   planoDiretor:[novoItemPD()],suplan:[novoItem()],prioridade:'',livre:''});
@@ -567,7 +570,7 @@ async function gerarPDF(){
   linha('Este PDF possui campos editáveis. Abra em um leitor compatível e salve após preencher.');
   linha('Para enviar à SUPLAN, volte ao site e use "Carregar arquivo de respostas (upload do PDF)", depois "Enviar respostas".');
   linha('Não use "Imprimir em PDF": isso pode remover os campos editáveis.');y-=15;
-  campo('subsecretaria','Subsecretaria',dados.subsecretaria,30,AREAS);
+  campo('subsecretaria','Secretaria ou Subsecretaria',dados.subsecretaria,30,AREAS);
   campo('unidade','Diretoria, gerência ou equipe',dados.unidade);
   campo('data','Data (AAAA-MM-DD)',dados.data);
   campo('responsavel','Nome ou contato (opcional)',dados.responsavel);
