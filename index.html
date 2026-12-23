@@ -273,7 +273,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
           <div class="segmented" data-single="subsecretaria">
             <button type="button" data-value="SUREG">SUREG</button>
             <button type="button" data-value="SUFIS">SUFIS</button>
-            <button type="button" data-value="Outra área da SMDU">Outra área da SMDU</button>
+            <button type="button" data-value="SMDU">SMDU</button>
+            <button type="button" data-value="Outra área">Outra área</button>
           </div>
           <div class="error-note" id="subError">Informe a subsecretaria.</div>
         </div>
@@ -402,6 +403,8 @@ function envioConfigurado(){try{const url=new URL(APPS_SCRIPT_URL);return url.pr
 const novoItem=()=>({questao:'',classificacao:'',justificativa:''});
 const novoItemPD=()=>({...novoItem(),ebookSuficiente:'',propostaSolucao:''});
 const CLASSIFICACOES=['Redação ou interpretação da norma','Parâmetro ou exigência urbanística','Procedimento ou fluxo de trabalho','Sistema, informação ou dado','Articulação entre áreas','Penalidades','Outro / não sei classificar'];
+const AREAS=['SUREG','SUFIS','SMDU','Outra área'];
+const normalizarArea=valor=>valor==='Outra área da SMDU'?'SMDU':(AREAS.includes(String(valor||''))?String(valor):'');
 const vazio=()=>({subsecretaria:'',unidade:'',data:hoje(),responsavel:'',
   planoDiretor:[novoItemPD()],suplan:[novoItem()],prioridade:'',livre:''});
 let dados=vazio();
@@ -491,6 +494,7 @@ function restaurar(){try{let pacote=JSON.parse(localStorage.getItem(KEY)||'null'
   dados={...base,...d,
     planoDiretor:(d.planoDiretor&&d.planoDiretor.length)?d.planoDiretor.map(i=>({...novoItemPD(),...i})):base.planoDiretor,
     suplan:(d.suplan&&d.suplan.length)?d.suplan:base.suplan};
+  dados.subsecretaria=normalizarArea(dados.subsecretaria);
   sync={...syncVazio(),...(pacote.sync||{})};if(sync.status==='sending')sync.status='pending';
 }catch(e){}}
 
@@ -523,7 +527,7 @@ async function carregarCSV(ev){
     if(file.size>10*1024*1024)throw new Error('O arquivo é muito grande.');
     const rows=objetosCSV(await file.text());if(rows.some(r=>r.backup_version!==BACKUP_VERSION))throw new Error('O arquivo não pertence a esta versão do formulário.');
     const meta=rows.find(r=>r.tipo_registro==='META');if(!meta)throw new Error('O arquivo não possui a linha geral do formulário.');
-    const next=vazio();next.subsecretaria=meta.subsecretaria||'';next.unidade=meta.unidade||'';next.data=meta.data||hoje();next.responsavel=meta.responsavel||'';next.prioridade=meta.prioridade||'';next.livre=meta.livre||'';
+    const next=vazio();next.subsecretaria=normalizarArea(meta.subsecretaria);next.unidade=meta.unidade||'';next.data=meta.data||hoje();next.responsavel=meta.responsavel||'';next.prioridade=meta.prioridade||'';next.livre=meta.livre||'';
     const pd=rows.filter(r=>r.tipo_registro==='PLANO_DIRETOR').sort((a,b)=>Number(a.indice)-Number(b.indice)).map(r=>({...novoItemPD(),questao:r.questao||'',classificacao:r.classificacao||'',justificativa:r.justificativa||'',ebookSuficiente:r.ebook_suficiente||'',propostaSolucao:r.proposta_solucao||''}));
     const interfaces=rows.filter(r=>r.tipo_registro==='INTERFACE').sort((a,b)=>Number(a.indice)-Number(b.indice)).map(r=>({...novoItem(),questao:r.questao||'',justificativa:r.justificativa||''}));
     next.planoDiretor=pd.length?pd:[novoItemPD()];next.suplan=interfaces.length?interfaces:[novoItem()];
@@ -563,7 +567,7 @@ async function gerarPDF(){
   linha('Este PDF possui campos editáveis. Abra em um leitor compatível e salve após preencher.');
   linha('Para enviar à SUPLAN, volte ao site e use "Carregar arquivo de respostas (upload do PDF)", depois "Enviar respostas".');
   linha('Não use "Imprimir em PDF": isso pode remover os campos editáveis.');y-=15;
-  campo('subsecretaria','Subsecretaria',dados.subsecretaria,30,['SUREG','SUFIS','Outra área da SMDU']);
+  campo('subsecretaria','Subsecretaria',dados.subsecretaria,30,AREAS);
   campo('unidade','Diretoria, gerência ou equipe',dados.unidade);
   campo('data','Data (AAAA-MM-DD)',dados.data);
   campo('responsavel','Nome ou contato (opcional)',dados.responsavel);
@@ -613,7 +617,8 @@ async function lerPDF(bytes){
     }
   }
   for(const bloco of ['planoDiretor','suplan'])if(itens[bloco].size)next[bloco]=[...itens[bloco]].sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
-  if(!['','SUREG','SUFIS','Outra área da SMDU'].includes(next.subsecretaria))throw new Error('Subsecretaria inválida');
+  if(!['',...AREAS,'Outra área da SMDU'].includes(next.subsecretaria))throw new Error('Subsecretaria inválida');
+  next.subsecretaria=normalizarArea(next.subsecretaria);
   return next;
 }
 async function carregarPDF(ev){
@@ -626,7 +631,13 @@ async function carregarPDF(ev){
   }catch(e){console.error(e);statusAcao('Não foi possível carregar. Escolha um PDF editável gerado pelo botão Baixar respostas, sem usar “Imprimir em PDF”.');}
   finally{ev.target.value='';}
 }
-function payloadEnvio(nonce){return {source:'formulario-avaliacao-smdu-bh',schemaVersion:SCHEMA_VERSION,formVersion:FORM_VERSION,submissionId:sync.submissionId,requestNonce:nonce,website:$('organizationWebsite')?.value||'',clientSavedAt:new Date().toISOString(),...dados};}
+function payloadEnvio(nonce){
+  const compatibilidade=dados.subsecretaria==='SMDU'||dados.subsecretaria==='Outra área';
+  const areaExata=compatibilidade?`[${dados.subsecretaria}] `:'';
+  return {source:'formulario-avaliacao-smdu-bh',schemaVersion:SCHEMA_VERSION,formVersion:FORM_VERSION,submissionId:sync.submissionId,requestNonce:nonce,website:$('organizationWebsite')?.value||'',clientSavedAt:new Date().toISOString(),...dados,
+    subsecretaria:compatibilidade?'Outra área da SMDU':dados.subsecretaria,
+    unidade:compatibilidade?`${areaExata}${dados.unidade}`:dados.unidade};
+}
 function limparRequisicaoStatus(){
   if(!confirmationPoll)return;
   clearTimeout(confirmationPoll.requestTimer);confirmationPoll.requestTimer=null;
